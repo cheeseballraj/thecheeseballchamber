@@ -1,10 +1,10 @@
-# streamlit_app.py
+# app.py
 """
 Echo Chamber Markov Chain Simulator (3-State)
 
 How to run:
-1) Paste this entire file into Streamlit (Community Cloud or local).
-2) Click "Run / Update Results" in the sidebar after setting inputs.
+1) Put this file in a GitHub repo (e.g., app.py) + requirements.txt
+2) Deploy on Streamlit Community Cloud and set "Main file path" to app.py
 
 States (fixed order):
 1) Discovery (The Feed)
@@ -12,12 +12,13 @@ States (fixed order):
 3) Echo Chamber (Reinforcement)
 
 Two perspectives:
-- Micro (individual): a single user is in exactly one state per day; transitions follow matrix P.
+- Micro (individual): each user is in exactly one state per day; transitions follow matrix P.
 - Macro (population): π_n is the expected population distribution over states on day n.
 """
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
@@ -26,6 +27,107 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
+
+
+# ----------------------------
+# Theme (Cyberpunk, clean)
+# ----------------------------
+
+CYBERPUNK_CSS = """
+<style>
+:root{
+  --bg0:#070811;
+  --bg1:#0b1024;
+  --panel:#0c122b;
+  --panel2:#0a0f22;
+  --txt:#e6e7ff;
+  --muted:#a8abdd;
+  --neon:#7df9ff;
+  --neon2:#ff4fd8;
+  --neon3:#9dff6b;
+  --border:rgba(125,249,255,0.35);
+  --shadow: 0 0 18px rgba(125,249,255,0.12);
+}
+
+html, body, [class*="css"]{
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+}
+
+.stApp{
+  background:
+    radial-gradient(1100px 700px at 10% 10%, rgba(255,79,216,0.10), transparent 60%),
+    radial-gradient(900px 600px at 90% 20%, rgba(125,249,255,0.10), transparent 55%),
+    radial-gradient(900px 600px at 40% 90%, rgba(157,255,107,0.08), transparent 55%),
+    linear-gradient(180deg, var(--bg0), var(--bg1));
+  color: var(--txt);
+}
+
+[data-testid="stSidebar"]{
+  background: linear-gradient(180deg, rgba(12,18,43,0.95), rgba(10,15,34,0.95));
+  border-right: 1px solid rgba(125,249,255,0.18);
+  box-shadow: var(--shadow);
+}
+
+h1, h2, h3, h4{
+  letter-spacing: 0.4px;
+}
+
+a { color: var(--neon); }
+
+.stMarkdown, .stText, .stCaption, .stWrite{
+  color: var(--txt);
+}
+
+.stCaption, .stMarkdown small{
+  color: var(--muted) !important;
+}
+
+.stButton button{
+  border: 1px solid var(--border) !important;
+  background: linear-gradient(180deg, rgba(125,249,255,0.10), rgba(255,79,216,0.06)) !important;
+  color: var(--txt) !important;
+  box-shadow: 0 0 0 rgba(0,0,0,0);
+  transition: all 0.15s ease-in-out;
+}
+.stButton button:hover{
+  transform: translateY(-1px);
+  box-shadow: 0 0 18px rgba(125,249,255,0.18), 0 0 22px rgba(255,79,216,0.10);
+}
+
+.stNumberInput input, .stTextInput input, .stSelectbox div, .stSlider div{
+  border: 1px solid rgba(125,249,255,0.22) !important;
+}
+
+[data-testid="stMetricValue"]{
+  color: var(--neon) !important;
+}
+
+[data-testid="stAlert"]{
+  border: 1px solid rgba(125,249,255,0.18);
+  background: rgba(12,18,43,0.65);
+  box-shadow: var(--shadow);
+}
+
+[data-testid="stDataFrame"]{
+  border: 1px solid rgba(125,249,255,0.18);
+  box-shadow: var(--shadow);
+}
+
+hr{
+  border-color: rgba(125,249,255,0.18) !important;
+}
+
+/* Slight glow on tab labels */
+button[data-baseweb="tab"]{
+  color: var(--txt) !important;
+}
+button[data-baseweb="tab"][aria-selected="true"]{
+  color: var(--neon) !important;
+  text-shadow: 0 0 10px rgba(125,249,255,0.35);
+}
+</style>
+"""
+
 
 # ----------------------------
 # Constants / labels
@@ -40,7 +142,6 @@ STATE_SHORT = ["Discovery", "Rabbit Hole", "Echo Chamber"]
 
 TOL = 0.001
 EPS_EDGE = 1e-12
-EDGE_DRAW_THRESHOLD = 0.001
 
 
 # ----------------------------
@@ -114,9 +215,7 @@ def _tuple_params(T: int, S: int, pi0: np.ndarray, P: np.ndarray, seed_on: bool,
 
 
 def _rng(seed_on: bool, seed: int) -> np.random.Generator:
-    if seed_on:
-        return np.random.default_rng(int(seed))
-    return np.random.default_rng()
+    return np.random.default_rng(int(seed)) if seed_on else np.random.default_rng()
 
 
 def _mat_pow_binary(P: np.ndarray, n: int) -> np.ndarray:
@@ -142,7 +241,7 @@ def _format_matrix_df(M: np.ndarray, name: str) -> pd.DataFrame:
 
 
 def _prob_paths_to_empirical(paths: np.ndarray, T: int) -> np.ndarray:
-    """paths shape: (S, T+1), states as 0..2 -> returns probs shape (T+1, 3)."""
+    """paths shape: (S, T+1) -> probs shape (T+1, 3)."""
     S = paths.shape[0]
     probs = np.zeros((T + 1, 3), dtype=float)
     for t in range(T + 1):
@@ -189,7 +288,7 @@ def compute_monte_carlo(
     paths[:, 0] = rng.choice(3, size=S, p=pi0)
 
     cdfs = np.cumsum(P, axis=1)
-    cdfs[:, -1] = 1.0  # ensure exact 1.0 for searchsorted stability
+    cdfs[:, -1] = 1.0  # stability for searchsorted
 
     cur = paths[:, 0].copy()
     for t in range(T):
@@ -244,8 +343,7 @@ def is_irreducible(P: np.ndarray) -> bool:
 def period_of_chain(P: np.ndarray, K: int = 30, eps: float = 1e-12) -> Optional[int]:
     """
     For irreducible chains:
-    For each state i, find k in 1..K where (P^k)[i,i] > eps; take gcd over those k; then gcd across i.
-    Returns period, or None if insufficient evidence within K.
+    For each i, find k in 1..K where (P^k)[i,i] > eps; gcd within i; then gcd across i.
     """
     Pk = np.eye(3, dtype=float)
     hits: List[List[int]] = [[] for _ in range(3)]
@@ -267,7 +365,7 @@ def period_of_chain(P: np.ndarray, K: int = 30, eps: float = 1e-12) -> Optional[
 
 
 # ----------------------------
-# Plotting
+# Matplotlib plots (required)
 # ----------------------------
 
 def plot_line_over_time(
@@ -337,69 +435,351 @@ def plot_day_bar(
     return fig
 
 
-def plot_transition_diagram(P: np.ndarray) -> plt.Figure:
-    # Fixed node positions (triangle)
-    pos = {
-        0: np.array([0.0, 0.0]),
-        1: np.array([1.0, 0.0]),
-        2: np.array([0.5, 0.85]),
-    }
-    fig, ax = plt.subplots()
-    ax.set_title("State transition diagram (edges with p > 0.001)")
-    ax.set_axis_off()
+# ----------------------------
+# Interactive transition diagram (SVG + JS, no extra deps)
+# ----------------------------
 
-    # Draw nodes
-    for i in range(3):
-        x, y = pos[i]
-        circ = plt.Circle((x, y), 0.10, fill=False)
-        ax.add_patch(circ)
-        ax.text(x, y, STATE_SHORT[i], ha="center", va="center")
-
-    # Draw directed edges with labels
+def build_transition_edges(P: np.ndarray, threshold: float) -> List[dict]:
+    edges: List[dict] = []
     for i in range(3):
         for j in range(3):
             p = float(P[i, j])
-            if p <= EDGE_DRAW_THRESHOLD:
-                continue
-            xi, yi = pos[i]
-            xj, yj = pos[j]
+            if p > threshold:
+                edges.append({"i": i, "j": j, "p": p})
+    return edges
 
-            if i == j:
-                # self-loop
-                ax.annotate(
-                    "",
-                    xy=(xi + 0.02, yi + 0.12),
-                    xytext=(xi - 0.02, yi + 0.12),
-                    arrowprops=dict(arrowstyle="->", lw=1.2, connectionstyle="arc3,rad=0.7"),
-                )
-                ax.text(xi, yi + 0.18, f"{p:.3f}", ha="center", va="center")
-                continue
 
-            # Slightly shorten arrows so they don't pierce node circles
-            vec = np.array([xj - xi, yj - yi], dtype=float)
-            dist = np.linalg.norm(vec) + 1e-12
-            u = vec / dist
-            start = np.array([xi, yi]) + u * 0.12
-            end = np.array([xj, yj]) - u * 0.12
+def render_interactive_diagram_html(P: np.ndarray, threshold: float, speed: float, play: bool) -> str:
+    nodes = [
+        {"id": 0, "label": "Discovery", "x": 140, "y": 220},
+        {"id": 1, "label": "Rabbit Hole", "x": 520, "y": 220},
+        {"id": 2, "label": "Echo Chamber", "x": 330, "y": 70},
+    ]
+    edges = build_transition_edges(P, threshold)
 
-            rad = 0.15 if (i, j) in [(0, 1), (1, 0), (0, 2), (2, 0), (1, 2), (2, 1)] else 0.0
-            if i > j:
-                rad = -rad
+    payload = {
+        "nodes": nodes,
+        "edges": edges,
+        "speed": float(speed),
+        "play": bool(play),
+    }
+    data_json = json.dumps(payload)
 
-            ax.annotate(
-                "",
-                xy=end,
-                xytext=start,
-                arrowprops=dict(arrowstyle="->", lw=1.2, connectionstyle=f"arc3,rad={rad}"),
-            )
+    # Notes:
+    # - We animate a small particle per edge, with repetition rate tied to probability.
+    # - Hover on edges/nodes to highlight + tooltip.
+    return f"""
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<style>
+  body {{
+    margin: 0;
+    background: transparent;
+    color: #e6e7ff;
+  }}
+  .wrap {{
+    border: 1px solid rgba(125,249,255,0.18);
+    border-radius: 14px;
+    background: rgba(12,18,43,0.55);
+    box-shadow: 0 0 18px rgba(125,249,255,0.10);
+    padding: 10px;
+  }}
+  svg {{
+    width: 100%;
+    height: 420px;
+    display: block;
+  }}
+  .node {{
+    cursor: pointer;
+    filter: drop-shadow(0 0 10px rgba(125,249,255,0.18));
+  }}
+  .node circle {{
+    fill: rgba(10,15,34,0.9);
+    stroke: rgba(125,249,255,0.55);
+    stroke-width: 2;
+  }}
+  .node text {{
+    font: 12px ui-monospace, Menlo, Consolas, monospace;
+    fill: #e6e7ff;
+  }}
+  .edge {{
+    stroke: rgba(125,249,255,0.35);
+    stroke-width: 2;
+    fill: none;
+    transition: stroke 120ms ease-in-out, stroke-width 120ms ease-in-out;
+  }}
+  .edge.hot {{
+    stroke: rgba(255,79,216,0.65);
+    stroke-width: 3.2;
+  }}
+  .label {{
+    font: 12px ui-monospace, Menlo, Consolas, monospace;
+    fill: rgba(230,231,255,0.95);
+    paint-order: stroke;
+    stroke: rgba(7,8,17,0.8);
+    stroke-width: 4px;
+  }}
+  .particle {{
+    fill: rgba(157,255,107,0.85);
+    filter: drop-shadow(0 0 8px rgba(157,255,107,0.25));
+  }}
+  .tooltip {{
+    position: absolute;
+    pointer-events: none;
+    background: rgba(10,15,34,0.95);
+    border: 1px solid rgba(125,249,255,0.22);
+    border-radius: 10px;
+    padding: 8px 10px;
+    font: 12px ui-monospace, Menlo, Consolas, monospace;
+    color: #e6e7ff;
+    box-shadow: 0 0 18px rgba(125,249,255,0.12);
+    opacity: 0;
+    transition: opacity 120ms ease-in-out;
+    z-index: 9999;
+    max-width: 280px;
+  }}
+  .hint {{
+    margin: 8px 2px 0;
+    font: 12px ui-monospace, Menlo, Consolas, monospace;
+    color: rgba(168,171,221,0.95);
+  }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="tooltip" class="tooltip"></div>
+  <svg id="svg" viewBox="0 0 660 420" aria-label="Interactive Markov chain diagram">
+    <defs>
+      <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(125,249,255,0.55)"></path>
+      </marker>
+      <marker id="arrowHot" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(255,79,216,0.70)"></path>
+      </marker>
+    </defs>
+    <g id="edges"></g>
+    <g id="labels"></g>
+    <g id="particles"></g>
+    <g id="nodes"></g>
+  </svg>
+  <div class="hint">Hover nodes/edges. Green particles indicate "flow" along transitions (rate ∝ probability).</div>
+</div>
 
-            mid = (start + end) / 2
-            ax.text(mid[0], mid[1], f"{p:.3f}", ha="center", va="center")
+<script>
+const DATA = {data_json};
 
-    ax.set_xlim(-0.25, 1.25)
-    ax.set_ylim(-0.25, 1.10)
-    fig.tight_layout()
-    return fig
+const svg = document.getElementById("svg");
+const edgesG = document.getElementById("edges");
+const labelsG = document.getElementById("labels");
+const nodesG = document.getElementById("nodes");
+const particlesG = document.getElementById("particles");
+const tip = document.getElementById("tooltip");
+
+const R_NODE = 34;
+const EDGE_PAD = 40;
+
+function clamp(v, lo, hi) {{
+  return Math.max(lo, Math.min(hi, v));
+}}
+
+function showTip(html, x, y) {{
+  tip.innerHTML = html;
+  tip.style.left = (x + 12) + "px";
+  tip.style.top = (y + 12) + "px";
+  tip.style.opacity = 1;
+}}
+
+function hideTip() {{
+  tip.style.opacity = 0;
+}}
+
+function nodeById(id) {{
+  return DATA.nodes.find(n => n.id === id);
+}}
+
+function pathForEdge(i, j) {{
+  const a = nodeById(i);
+  const b = nodeById(j);
+
+  if (i === j) {{
+    // Self-loop (small loop above node)
+    const x = a.x, y = a.y;
+    const r = 26;
+    return `M ${{x - 12}} ${{y - R_NODE}} C ${{x - 60}} ${{y - 70}}, ${{x + 60}} ${{y - 70}}, ${{x + 12}} ${{y - R_NODE}}`;
+  }}
+
+  // Curve to reduce overlap for opposite directions
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+
+  // Perpendicular offset (sign depends on ordering)
+  const len = Math.hypot(dx, dy) || 1;
+  const px = -dy / len;
+  const py = dx / len;
+
+  const sign = (i < j) ? 1 : -1;
+  const curve = 55 * sign;
+
+  // Start/end moved away from nodes
+  const ux = dx / len;
+  const uy = dy / len;
+  const sx = a.x + ux * EDGE_PAD;
+  const sy = a.y + uy * EDGE_PAD;
+  const ex = b.x - ux * EDGE_PAD;
+  const ey = b.y - uy * EDGE_PAD;
+
+  const cx = mx + px * curve;
+  const cy = my + py * curve;
+
+  return `M ${{sx}} ${{sy}} Q ${{cx}} ${{cy}} ${{ex}} ${{ey}}`;
+}}
+
+function pathMidpoint(d) {{
+  // Very small helper: sample midpoint using SVG built-in
+  const temp = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  temp.setAttribute("d", d);
+  const len = temp.getTotalLength();
+  const p = temp.getPointAtLength(len * 0.52);
+  return {{x: p.x, y: p.y}};
+}}
+
+function clearAll() {{
+  edgesG.innerHTML = "";
+  labelsG.innerHTML = "";
+  nodesG.innerHTML = "";
+  particlesG.innerHTML = "";
+}}
+
+function render() {{
+  clearAll();
+
+  // Nodes
+  for (const n of DATA.nodes) {{
+    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "node");
+    g.setAttribute("data-node", n.id);
+
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", n.x);
+    c.setAttribute("cy", n.y);
+    c.setAttribute("r", R_NODE);
+
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    t.setAttribute("x", n.x);
+    t.setAttribute("y", n.y + 4);
+    t.setAttribute("text-anchor", "middle");
+    t.textContent = n.label;
+
+    g.appendChild(c);
+    g.appendChild(t);
+    nodesG.appendChild(g);
+
+    g.addEventListener("mousemove", (e) => {{
+      showTip(`<b>${{n.label}}</b><br/>State index: ${{n.id}}`, e.clientX, e.clientY);
+    }});
+    g.addEventListener("mouseleave", hideTip);
+  }}
+
+  // Edges + labels
+  const edgePaths = [];
+  for (const ed of DATA.edges) {{
+    const d = pathForEdge(ed.i, ed.j);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", "edge");
+    path.setAttribute("marker-end", "url(#arrow)");
+    path.setAttribute("data-i", ed.i);
+    path.setAttribute("data-j", ed.j);
+    path.setAttribute("data-p", ed.p.toFixed(6));
+    edgesG.appendChild(path);
+
+    const mid = pathMidpoint(d);
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("class", "label");
+    label.setAttribute("x", mid.x);
+    label.setAttribute("y", mid.y - 6);
+    label.setAttribute("text-anchor", "middle");
+    label.textContent = ed.p.toFixed(3);
+    labelsG.appendChild(label);
+
+    path.addEventListener("mousemove", (e) => {{
+      path.classList.add("hot");
+      path.setAttribute("marker-end", "url(#arrowHot)");
+      const from = DATA.nodes.find(n => n.id === ed.i).label;
+      const to = DATA.nodes.find(n => n.id === ed.j).label;
+      showTip(`<b>${{from}} → ${{to}}</b><br/>p = ${{ed.p.toFixed(4)}}`, e.clientX, e.clientY);
+    }});
+    path.addEventListener("mouseleave", () => {{
+      path.classList.remove("hot");
+      path.setAttribute("marker-end", "url(#arrow)");
+      hideTip();
+    }});
+
+    edgePaths.push({{ed, d}});
+  }}
+
+  // Particles
+  // We'll spawn one particle "lane" per edge, with repetition period tied to p.
+  for (let k = 0; k < edgePaths.length; k++) {{
+    const {{ed, d}} = edgePaths[k];
+    const p = ed.p;
+
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "transparent");
+    path.setAttribute("id", "path_" + k);
+    particlesG.appendChild(path);
+
+    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    dot.setAttribute("r", 5.0);
+    dot.setAttribute("class", "particle");
+    dot.setAttribute("data-k", k);
+    particlesG.appendChild(dot);
+
+    dot._path = path;
+    dot._phase = Math.random();
+    dot._speed = DATA.speed;
+    dot._p = p;
+  }}
+
+  animate();
+}}
+
+let lastTs = null;
+function animate(ts) {{
+  if (!DATA.play) return;
+  if (lastTs === null) lastTs = ts;
+  const dt = Math.min(0.05, ((ts - lastTs) / 1000) || 0.016);
+  lastTs = ts;
+
+  const dots = particlesG.querySelectorAll("circle.particle");
+  for (const dot of dots) {{
+    const path = dot._path;
+    const len = path.getTotalLength();
+
+    // Higher p => faster cycling, still bounded so tiny p isn't invisible
+    const rate = clamp(dot._p * 2.2, 0.15, 2.0);
+    dot._phase = (dot._phase + dt * dot._speed * rate) % 1.0;
+
+    const pt = path.getPointAtLength(len * dot._phase);
+    dot.setAttribute("cx", pt.x);
+    dot.setAttribute("cy", pt.y);
+    dot.setAttribute("opacity", clamp(0.25 + dot._p * 0.9, 0.25, 1.0));
+  }}
+
+  window.requestAnimationFrame(animate);
+}}
+
+render();
+</script>
+</body>
+</html>
+"""
 
 
 # ----------------------------
@@ -451,7 +831,6 @@ def _init_state():
     if "initialized" in st.session_state:
         return
 
-    # Defaults
     st.session_state.T = 60
     st.session_state.S = 5000
     st.session_state.seed_on = False
@@ -466,7 +845,6 @@ def _init_state():
         for j in range(3):
             st.session_state[f"P_{i}_{j}"] = float(default_P[i, j])
 
-    st.session_state.last_valid_params = None
     st.session_state.last_results = None
     st.session_state.initialized = True
 
@@ -489,9 +867,7 @@ def _write_pi0_P(pi0: np.ndarray, P: np.ndarray):
 
 
 def _apply_preset(name: str):
-    pi0 = PRESETS[name]["pi0"].copy()
-    P = PRESETS[name]["P"].copy()
-    _write_pi0_P(pi0, P)
+    _write_pi0_P(PRESETS[name]["pi0"].copy(), PRESETS[name]["P"].copy())
 
 
 @dataclass(frozen=True)
@@ -551,6 +927,8 @@ def _compute_results(
 # ----------------------------
 
 st.set_page_config(page_title="Echo Chamber Markov Chain Simulator", layout="wide")
+st.markdown(CYBERPUNK_CSS, unsafe_allow_html=True)
+
 _init_state()
 
 st.title("Echo Chamber Markov Chain Simulator")
@@ -566,7 +944,7 @@ This app simulates a **3-state Markov chain** that models how someone’s conten
 
 **Micro vs Macro**
 - **Micro (individual):** each person is in exactly one state per day; transitions follow **P**.
-- **Macro (population):** **πₙ** is the expected distribution across a population on day *n* (e.g., πₙ[Echo] = 0.60 ≈ 60% expected in Echo that day).
+- **Macro (population):** **πₙ** is the expected distribution across a population on day *n*.
 """
 )
 
@@ -636,15 +1014,13 @@ with st.sidebar:
 
     if st.button("Normalize π₀", help="Scales values to sum to 1 while preserving proportions. If all zeros, sets uniform."):
         pi0_raw, P_raw = _read_pi0_P()
-        pi0_new = _normalize_preserve_proportions(pi0_raw)
-        _write_pi0_P(pi0_new, P_raw)
+        _write_pi0_P(_normalize_preserve_proportions(pi0_raw), P_raw)
         st.rerun()
 
     st.divider()
     st.header("3) Transition Matrix (P)")
     st.caption("Row i = probabilities of moving FROM state i TO each state. Each row must sum to 1.")
 
-    # Row 0
     st.subheader("From Discovery →")
     r0c1, r0c2, r0c3, r0b = st.columns([1, 1, 1, 1.2])
     with r0c1:
@@ -660,7 +1036,6 @@ with st.sidebar:
             _write_pi0_P(pi0_raw, P_raw)
             st.rerun()
 
-    # Row 1
     st.subheader("From Rabbit Hole →")
     r1c1, r1c2, r1c3, r1b = st.columns([1, 1, 1, 1.2])
     with r1c1:
@@ -676,7 +1051,6 @@ with st.sidebar:
             _write_pi0_P(pi0_raw, P_raw)
             st.rerun()
 
-    # Row 2
     st.subheader("From Echo Chamber →")
     r2c1, r2c2, r2c3, r2b = st.columns([1, 1, 1, 1.2])
     with r2c1:
@@ -710,14 +1084,11 @@ with st.sidebar:
 
 # Read and validate current inputs
 pi0, P = _read_pi0_P()
-
 errors: List[str] = []
 errors += _validate_prob_vector(pi0, "π₀")
 errors += _validate_prob_matrix(P, "P")
-
 valid = len(errors) == 0
 
-# Friendly validation messages + run control
 with st.sidebar:
     st.divider()
     st.header("Run")
@@ -733,20 +1104,11 @@ with st.sidebar:
         help="Runs the selected computations and updates charts. Invalid inputs disable this button.",
     )
 
-# Selected day control (main area, but needs T)
 selected_day = st.slider("Day selector (0..T)", min_value=0, max_value=int(T), value=min(10, int(T)), step=1)
 
-# Compute (only when valid + clicked), otherwise keep last valid results visible
 if run_clicked and valid:
-    params_key = _tuple_params(int(T), int(S), pi0, P, bool(seed_on), int(seed))
-    st.session_state.last_valid_params = params_key
-
-    spinner_msg = "Computing results..."
-    if mode in ("Monte Carlo (Micro)", "Overlay Both") and int(S) > 20000:
-        spinner_msg = "Computing Monte Carlo (large S)..."
-
-    with st.spinner(spinner_msg):
-        res = _compute_results(
+    with st.spinner("Computing results..."):
+        st.session_state.last_results = _compute_results(
             T=int(T),
             S=int(S),
             pi0=pi0,
@@ -756,37 +1118,24 @@ if run_clicked and valid:
             seed_on=bool(seed_on),
             seed=int(seed),
         )
-    st.session_state.last_results = res
 
-# If inputs invalid, still show last results (safety)
 res: Optional[Results] = st.session_state.get("last_results", None)
 
 tabs = st.tabs(["Overview", "Day Snapshot", "Transition Diagram", "Diagnostics"])
 
-# ----------------------------
-# Overview tab
-# ----------------------------
+# Overview
 with tabs[0]:
     st.subheader("Overview")
-
     if res is None:
         st.info("Click **Run / Update Results** in the sidebar to compute and view results.")
     else:
-        fig = plot_line_over_time(int(T), res.analytic, res.sim, mode)
-        st.pyplot(fig, clear_figure=True)
+        st.pyplot(plot_line_over_time(int(T), res.analytic, res.sim, mode), clear_figure=True)
 
-        # Key takeaways
         cols = st.columns(3)
         with cols[0]:
-            if res.analytic is not None:
-                st.metric("Analytical: Echo Chamber (Day T)", f"{res.analytic[int(T), 2]:.3f}")
-            else:
-                st.metric("Analytical: Echo Chamber (Day T)", "—")
+            st.metric("Analytical: Echo Chamber (Day T)", f"{res.analytic[int(T), 2]:.3f}" if res.analytic is not None else "—")
         with cols[1]:
-            if res.sim is not None:
-                st.metric("Simulated: Echo Chamber (Day T)", f"{res.sim[int(T), 2]:.3f}")
-            else:
-                st.metric("Simulated: Echo Chamber (Day T)", "—")
+            st.metric("Simulated: Echo Chamber (Day T)", f"{res.sim[int(T), 2]:.3f}" if res.sim is not None else "—")
         with cols[2]:
             if res.analytic is not None and res.sim is not None:
                 diff = float(res.sim[int(T), 2] - res.analytic[int(T), 2])
@@ -794,7 +1143,6 @@ with tabs[0]:
             else:
                 st.metric("Sim − Analytic (Echo, Day T)", "—")
 
-        # Table + download
         st.markdown("#### πₙ over time (table)")
         df = pd.DataFrame({"Day": np.arange(int(T) + 1, dtype=int)})
         if res.analytic is not None:
@@ -803,57 +1151,58 @@ with tabs[0]:
         if res.sim is not None:
             for i, s in enumerate(STATE_SHORT):
                 df[f"Simulated: {s}"] = res.sim[:, i]
-
         st.dataframe(df, use_container_width=True)
-
-        csv_bytes = df.to_csv(index=False).encode("utf-8")
         st.download_button(
             "Download results as CSV",
-            data=csv_bytes,
+            data=df.to_csv(index=False).encode("utf-8"),
             file_name="echo_chamber_markov_results.csv",
             mime="text/csv",
         )
 
-# ----------------------------
-# Day Snapshot tab
-# ----------------------------
+# Day Snapshot
 with tabs[1]:
     st.subheader("Day Snapshot")
-
     if res is None:
         st.info("Click **Run / Update Results** in the sidebar to compute and view results.")
     else:
-        fig = plot_day_bar(int(selected_day), res.analytic, res.sim, mode)
-        st.pyplot(fig, clear_figure=True)
-
+        st.pyplot(plot_day_bar(int(selected_day), res.analytic, res.sim, mode), clear_figure=True)
         st.markdown("#### P^n (transition matrix after n steps)")
         st.caption("Row i shows the distribution after n steps given starting in state i.")
-        Pn_df = _format_matrix_df(res.Pn, name=f"P^{int(selected_day)}")
-        st.table(Pn_df)
+        st.table(_format_matrix_df(res.Pn, name=f"P^{int(selected_day)}"))
 
-# ----------------------------
-# Transition Diagram tab
-# ----------------------------
+# Transition Diagram (interactive)
 with tabs[2]:
-    st.subheader("Transition Diagram")
+    st.subheader("Transition Diagram (Interactive)")
 
-    st.caption("Edges are drawn only for probabilities > 0.001 to reduce clutter.")
-    fig = plot_transition_diagram(P)
-    st.pyplot(fig, clear_figure=True)
+    left, right = st.columns([1.15, 1.0])
+    with left:
+        st.caption("This diagram updates instantly with P. Particles animate along edges; rate is proportional to probability.")
+    with right:
+        play = st.toggle("Animate flow", value=True, help="Turn on/off the real-time transition flow animation.")
+        speed = st.slider("Animation speed", min_value=0.2, max_value=3.0, value=1.0, step=0.1)
+        threshold = st.slider(
+            "Hide edges below probability",
+            min_value=0.0,
+            max_value=0.05,
+            value=0.001,
+            step=0.001,
+            help="Increases clarity by removing tiny edges from the diagram.",
+        )
 
-# ----------------------------
-# Diagnostics tab
-# ----------------------------
+    html = render_interactive_diagram_html(P, threshold=float(threshold), speed=float(speed), play=bool(play))
+    st.components.v1.html(html, height=460, scrolling=False)
+
+# Diagnostics
 with tabs[3]:
     st.subheader("Markov Chain Diagnostics")
 
     with st.expander("How these diagnostics work (simple explanation)"):
         st.markdown(
             """
-- **Irreducible** means: from any state, you can eventually reach every other state (following edges where probability > 0).
-- **Aperiodic** (only meaningful if irreducible) means: the chain does not get “stuck” cycling in a fixed rhythm.
-  We estimate the **period** by looking for return times *k* where *(P^k)[i,i] > 0* and taking a **gcd** of those *k* values.
-  A chain is **aperiodic** if the period is **1**.
+- **Irreducible**: from any state, you can eventually reach every other state (following edges where probability > 0).
+- **Aperiodic** (only meaningful if irreducible): the chain does not get stuck cycling in a fixed rhythm.
+  We estimate the **period** by checking return times *k* where *(P^k)[i,i] > 0* and taking a **gcd**.
+  **Aperiodic** iff period = 1.
 """
         )
 
@@ -872,14 +1221,16 @@ with tabs[3]:
 
     st.markdown("#### Adjacency (edges where p > 0)")
     adj = _adjacency_from_P(P, eps=EPS_EDGE)
-    adj_df = pd.DataFrame(
-        {
-            "From state": [STATE_SHORT[i] for i in range(3)],
-            "Can move to": [", ".join(STATE_SHORT[j] for j in adj[i]) if adj[i] else "(none)" for i in range(3)],
-        }
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "From state": [STATE_SHORT[i] for i in range(3)],
+                "Can move to": [", ".join(STATE_SHORT[j] for j in adj[i]) if adj[i] else "(none)" for i in range(3)],
+            }
+        ),
+        use_container_width=True,
     )
-    st.dataframe(adj_df, use_container_width=True)
 
-# Footer note for invalid inputs while showing last results
 if not valid and st.session_state.get("last_results", None) is not None:
     st.warning("Inputs are currently invalid, but the app is showing the last valid results. Fix sidebar errors and click Run again.")
+
