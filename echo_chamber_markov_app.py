@@ -383,6 +383,31 @@ def compute_monte_carlo(
     return _prob_paths_to_empirical(paths, T)
 
 
+@st.cache_data(show_spinner=False)
+def compute_p_powers_over_time(
+    P_tuple: Tuple[float, ...],
+    days: List[int],
+) -> Dict[int, np.ndarray]:
+    """
+    Efficiently compute P^n for multiple n values, reusing powers.
+    For irreducible, aperiodic chains, each row of P^n converges to the stationary distribution.[web:46][web:51]
+    """
+    P = np.array(P_tuple, dtype=float).reshape(3, 3)
+    if not days:
+        return {}
+    results: Dict[int, np.ndarray] = {}
+    max_day = max(days)
+    Pk = np.eye(3, dtype=float)
+    current_n = 0
+    targets = sorted(set(days))
+    for target in targets:
+        while current_n < target:
+            Pk = Pk @ P
+            current_n += 1
+        results[target] = Pk.copy()
+    return results
+
+
 # ----------------------------
 # Diagnostics
 # ----------------------------
@@ -1309,6 +1334,44 @@ with tabs[0]:
             mime="text/csv",
         )
 
+        # ---- NEW: P^n over time table ----
+        P_tuple = tuple(np.round(P.astype(float), 12).reshape(-1).tolist())
+        pn_days = [0, 1, 2, 5, 10, 20, int(T)]
+        pn_days = sorted(set(d for d in pn_days if 0 <= d <= int(T)))
+        p_powers = compute_p_powers_over_time(P_tuple, pn_days)
+
+        rows = []
+        for n in pn_days:
+            M = p_powers[n]
+            for i, from_state in enumerate(STATE_SHORT):
+                for j, to_state in enumerate(STATE_SHORT):
+                    rows.append(
+                        {
+                            "n (days)": n,
+                            "From": from_state,
+                            "To": to_state,
+                            "P^n(i→j)": M[i, j],
+                        }
+                    )
+
+        df_pn_long = pd.DataFrame(rows)
+        st.markdown("#### Powers of P over time (Pⁿ)")
+        st.caption(
+            "For an irreducible, aperiodic Markov chain, each row of Pⁿ converges to the same stationary distribution as n grows.[web:46][web:51]"
+        )
+        st.dataframe(df_pn_long, use_container_width=True)
+
+        st.markdown("#### Row-wise view of Pⁿ (rows converging to stationary distribution)")
+        df_row_view = (
+            df_pn_long.pivot_table(
+                index=["n (days)", "From"],
+                columns="To",
+                values="P^n(i→j)",
+            )
+            .reset_index()
+        )
+        st.dataframe(df_row_view, use_container_width=True)
+
 # Day Snapshot
 with tabs[1]:
     st.subheader("Day snapshot")
@@ -1369,7 +1432,7 @@ with tabs[3]:
 - **Irreducible**: from any state, you can eventually reach every other state (following edges where probability > 0).
 - **Aperiodic** (only meaningful if irreducible): the chain does not get stuck cycling in a fixed rhythm.
 
-We estimate the **period** by checking return times *k* where *(P^k)[i,i] > 0* and taking a gcd. Aperiodic iff period = 1.
+We estimate the **period** by checking return times *k* where *(P^k)[i,i] > 0* and taking a gcd. Aperiodic iff period = 1.[web:48][web:57]
 """
         )
 
@@ -1406,6 +1469,7 @@ if not valid and st.session_state.get("last_results", None) is not None:
     st.warning(
         "Inputs are currently invalid, but the app is showing the last valid results. Fix sidebar errors and click Run again."
     )
+
 
 
 
