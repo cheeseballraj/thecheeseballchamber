@@ -27,81 +27,73 @@ import streamlit as st
 import matplotlib.pyplot as plt
 
 # ----------------------------
-# Theme (Modern, simple)
+# Light theme (white, minimal)
 # ----------------------------
 
-CYBERPUNK_CSS = """
+LIGHT_CSS = """
 <style>
 :root{
-  --bg0:#070811;
-  --bg1:#0b1024;
-  --panel:#0c122b;
-  --panel2:#0a0f22;
-  --txt:#f5f6ff;
-  --muted:#b4b7e6;
-  --neon:#7df9ff;
-  --neon2:#ff4fd8;
-  --neon3:#9dff6b;
-  --border:rgba(125,249,255,0.30);
-  --shadow:0 0 14px rgba(0,0,0,0.7);
+  --bg-main:#ffffff;
+  --bg-alt:#f5f5f9;
+  --panel:#ffffff;
+  --panel-alt:#f0f2f8;
+  --txt:#16161d;
+  --muted:#6e7085;
+  --primary:#2563eb;
+  --accent:#0ea5e9;
+  --border:rgba(15,23,42,0.12);
 }
 
-/* Use a clean sans-serif for UI text for better legibility */
+/* Global font */
 html, body, [class*="css"]{
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-               sans-serif !important;
+  font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
 }
 
-/* App background simplified slightly */
+/* App background */
 .stApp{
-  background:
-    radial-gradient(900px 600px at 15% 10%, rgba(255,79,216,0.09), transparent 60%),
-    radial-gradient(800px 550px at 85% 20%, rgba(125,249,255,0.09), transparent 55%),
-    linear-gradient(180deg, var(--bg0), var(--bg1));
+  background: radial-gradient(900px 600px at 15% 0%, rgba(37,99,235,0.10), transparent 60%),
+              radial-gradient(800px 550px at 85% 10%, rgba(14,165,233,0.12), transparent 55%),
+              linear-gradient(180deg, #ffffff, #f5f5f9);
   color: var(--txt);
 }
 
-/* SIDEBAR: high-contrast, simple, readable */
+/* Sidebar */
 [data-testid="stSidebar"]{
-  background: #050712;
-  border-right: 1px solid rgba(125,249,255,0.25);
-  box-shadow: var(--shadow);
+  background: #fafbff;
+  border-right: 1px solid var(--border);
+  box-shadow: 0 0 18px rgba(15,23,42,0.06);
 }
-
-/* Sidebar content container: comfortable padding and spacing */
 [data-testid="stSidebar"] > div{
-  padding: 1.25rem 1rem 1.5rem 1.1rem;
+  padding: 1.25rem 1.0rem 1.5rem 1.1rem;
 }
 
-/* Sidebar headings: clear, slightly larger, strong contrast */
+/* Sidebar headings */
 [data-testid="stSidebar"] h1,
 [data-testid="stSidebar"] h2,
 [data-testid="stSidebar"] h3,
 [data-testid="stSidebar"] h4{
-  color: #ffffff;
+  color: #111827;
   font-weight: 600;
   letter-spacing: 0.02em;
   margin-bottom: 0.4rem;
 }
 
-/* Sidebar explanatory text / captions */
+/* Sidebar text */
 [data-testid="stSidebar"] p,
 [data-testid="stSidebar"] label,
 [data-testid="stSidebar"] .stMarkdown,
 [data-testid="stSidebar"] .stText,
 [data-testid="stSidebar"] .stCaption{
-  color: #dde0ff;
+  color: #334155;
   font-size: 0.92rem;
   line-height: 1.4;
 }
-
-/* Make widget labels stand out slightly from inputs */
 [data-testid="stSidebar"] label{
   font-weight: 500;
   margin-bottom: 0.15rem;
 }
 
-/* Group spacing between controls for scannability */
+/* Sidebar widget spacing */
 [data-testid="stSidebar"] [data-testid="stNumberInput"],
 [data-testid="stSidebar"] [data-testid="stSlider"],
 [data-testid="stSidebar"] [data-testid="stRadio"],
@@ -109,93 +101,82 @@ html, body, [class*="css"]{
   margin-bottom: 0.75rem;
 }
 
-/* Inputs: stronger borders, bigger text, subtle radius */
+/* Inputs */
 .stNumberInput input,
 .stTextInput input,
 .stSelectbox div[role="combobox"],
 .stSlider > div{
-  border: 1px solid rgba(125,249,255,0.45) !important;
-  background: rgba(10,14,30,0.95) !important;
-  color: #f5f6ff !important;
+  border: 1px solid rgba(15,23,42,0.18) !important;
+  background: #ffffff !important;
+  color: #111827 !important;
   font-size: 0.95rem;
   border-radius: 8px !important;
 }
 
-/* Slider label / current value text */
-.stSlider span{
-  color: #dde0ff !important;
-}
-
-/* Sidebar buttons: clearer shape, less glow */
+/* Buttons */
 .stButton button{
   width: 100%;
   border-radius: 999px !important;
-  border: 1px solid var(--border) !important;
-  background: linear-gradient(180deg, rgba(125,249,255,0.18), rgba(7,8,17,0.95)) !important;
-  color: #f5f6ff !important;
+  border: 1px solid rgba(15,23,42,0.14) !important;
+  background: linear-gradient(180deg,#2563eb,#1d4ed8) !important;
+  color: #f9fafb !important;
   font-weight: 500;
   font-size: 0.95rem;
-  padding: 0.4rem 0.8rem;
-  box-shadow: 0 0 0 rgba(0,0,0,0);
-  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out, background 0.12s ease-out;
+  padding: 0.4rem 0.9rem;
+  box-shadow: 0 4px 10px rgba(37,99,235,0.35);
+  transition: transform 0.10s ease-out, box-shadow 0.10s ease-out;
 }
-
 .stButton button:hover{
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(0,0,0,0.6);
-  background: linear-gradient(180deg, rgba(125,249,255,0.24), rgba(7,8,17,0.95)) !important;
+  box-shadow: 0 6px 16px rgba(37,99,235,0.45);
 }
 
-/* Sidebar warnings / errors: simpler card look */
-[data-testid="stSidebar"] [data-testid="stAlert"]{
+/* Alerts */
+[data-testid="stAlert"]{
   border-radius: 10px;
-  border: 1px solid rgba(255,255,255,0.14);
-  background: rgba(12,18,43,0.95);
-  box-shadow: 0 0 0 rgba(0,0,0,0.4);
+  border: 1px solid rgba(15,23,42,0.10);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15,23,42,0.08);
 }
 
-/* Global headings in main area */
+/* Main headings and text */
 h1, h2, h3, h4{
-  letter-spacing: 0.03em;
+  color: #0f172a;
+  letter-spacing: 0.02em;
   font-weight: 600;
 }
-
-/* Body text in main area */
 .stMarkdown, .stText, .stCaption, .stWrite{
   color: var(--txt);
 }
-
-/* Muted text (captions) */
 .stCaption, .stMarkdown small{
   color: var(--muted) !important;
 }
 
-/* Metrics: keep neon accent but readable value size */
+/* Metrics */
 [data-testid="stMetricValue"]{
-  color: var(--neon) !important;
+  color: #2563eb !important;
   font-size: 1.3rem;
 }
 
-/* Tables and dataframes: subtle border, minimal chrome */
+/* Dataframes & tables */
 [data-testid="stDataFrame"]{
-  border: 1px solid rgba(125,249,255,0.25);
-  box-shadow: 0 0 18px rgba(0,0,0,0.45);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15,23,42,0.06);
 }
 
-/* Tabs: understated accent for active tab */
+/* Tabs */
 button[data-baseweb="tab"]{
-  color: var(--txt) !important;
+  color: #4b5563 !important;
   font-size: 0.95rem;
 }
 button[data-baseweb="tab"][aria-selected="true"]{
-  color: var(--neon) !important;
-  text-shadow: none;
-  border-bottom: 2px solid var(--neon);
+  color: #111827 !important;
+  border-bottom: 2px solid #2563eb;
 }
 
 /* Horizontal rules */
 hr{
-  border-color: rgba(125,249,255,0.28) !important;
+  border-color: rgba(148,163,184,0.6) !important;
 }
 </style>
 """
@@ -217,7 +198,6 @@ EPS_EDGE = 1e-12
 # ----------------------------
 # Utilities
 # ----------------------------
-
 
 def _as_float(x) -> float:
     try:
@@ -274,23 +254,11 @@ def _validate_prob_matrix(P: np.ndarray, name: str = "P") -> List[str]:
     return errs
 
 
-def _tuple_params(T: int, S: int, pi0: np.ndarray, P: np.ndarray, seed_on: bool, seed: int) -> Tuple:
-    return (
-        int(T),
-        int(S),
-        tuple(np.round(pi0.astype(float), 12).tolist()),
-        tuple(np.round(P.astype(float), 12).reshape(-1).tolist()),
-        bool(seed_on),
-        int(seed),
-    )
-
-
 def _rng(seed_on: bool, seed: int) -> np.random.Generator:
     return np.random.default_rng(int(seed)) if seed_on else np.random.default_rng()
 
 
 def _mat_pow_binary(P: np.ndarray, n: int) -> np.ndarray:
-    """Binary exponentiation for small 3×3 matrices."""
     if n < 0:
         raise ValueError("n must be non-negative")
     result = np.eye(3, dtype=float)
@@ -316,7 +284,6 @@ def _format_matrix_df(M: np.ndarray, name: str) -> pd.DataFrame:
 
 
 def _prob_paths_to_empirical(paths: np.ndarray, T: int) -> np.ndarray:
-    """paths shape: (S, T+1) -> probs shape (T+1, 3)."""
     S = paths.shape[0]
     probs = np.zeros((T + 1, 3), dtype=float)
     for t in range(T + 1):
@@ -324,11 +291,9 @@ def _prob_paths_to_empirical(paths: np.ndarray, T: int) -> np.ndarray:
         probs[t, :] = counts / S
     return probs
 
-
 # ----------------------------
 # Markov computations (cached)
 # ----------------------------
-
 
 @st.cache_data(show_spinner=False)
 def compute_analytical_path(
@@ -366,7 +331,7 @@ def compute_monte_carlo(
     paths[:, 0] = rng.choice(3, size=S, p=pi0)
 
     cdfs = np.cumsum(P, axis=1)
-    cdfs[:, -1] = 1.0  # stability for searchsorted
+    cdfs[:, -1] = 1.0
 
     cur = paths[:, 0].copy()
     for t in range(T):
@@ -384,34 +349,26 @@ def compute_monte_carlo(
 
 
 @st.cache_data(show_spinner=False)
-def compute_p_powers_over_time(
+def compute_p_powers_sequence(
     P_tuple: Tuple[float, ...],
-    days: List[int],
-) -> Dict[int, np.ndarray]:
+    T: int,
+) -> List[np.ndarray]:
     """
-    Efficiently compute P^n for multiple n values, reusing powers.
-    For irreducible, aperiodic chains, each row of P^n converges to the stationary distribution.[web:46][web:51]
+    Compute P^n for n = 0..T, storing all powers.
+    For finite, irreducible, aperiodic chains, each row of P^n converges to the same stationary distribution as n → ∞.[web:51][web:57]
     """
     P = np.array(P_tuple, dtype=float).reshape(3, 3)
-    if not days:
-        return {}
-    results: Dict[int, np.ndarray] = {}
-    max_day = max(days)
+    powers: List[np.ndarray] = []
     Pk = np.eye(3, dtype=float)
-    current_n = 0
-    targets = sorted(set(days))
-    for target in targets:
-        while current_n < target:
-            Pk = Pk @ P
-            current_n += 1
-        results[target] = Pk.copy()
-    return results
-
+    powers.append(Pk.copy())  # P^0
+    for _ in range(T):
+        Pk = Pk @ P
+        powers.append(Pk.copy())
+    return powers
 
 # ----------------------------
 # Diagnostics
 # ----------------------------
-
 
 def _adjacency_from_P(P: np.ndarray, eps: float = EPS_EDGE) -> List[List[int]]:
     adj: List[List[int]] = [[] for _ in range(3)]
@@ -445,10 +402,6 @@ def is_irreducible(P: np.ndarray) -> bool:
 
 
 def period_of_chain(P: np.ndarray, K: int = 30, eps: float = 1e-12) -> Optional[int]:
-    """
-    For irreducible chains:
-    For each i, find k in 1..K where (P^k)[i,i] > eps; gcd within i; then gcd across i.
-    """
     Pk = np.eye(3, dtype=float)
     hits: List[List[int]] = [[] for _ in range(3)]
 
@@ -466,14 +419,11 @@ def period_of_chain(P: np.ndarray, K: int = 30, eps: float = 1e-12) -> Optional[
         for k in hits[i][1:]:
             gi = _safe_gcd(gi, k)
         per_all = gi if per_all == 0 else _safe_gcd(per_all, gi)
-
     return per_all if per_all != 0 else None
 
-
 # ----------------------------
-# Matplotlib plots
+# Plots
 # ----------------------------
-
 
 def plot_line_over_time(
     T: int, analytic: Optional[np.ndarray], sim: Optional[np.ndarray], mode: str
@@ -537,11 +487,9 @@ def plot_day_bar(
     fig.tight_layout()
     return fig
 
-
 # ----------------------------
-# Interactive transition diagram (SVG + JS)
+# Interactive diagram (HTML/JS)
 # ----------------------------
-
 
 def build_transition_edges(P: np.ndarray, threshold: float) -> List[dict]:
     edges: List[dict] = []
@@ -577,13 +525,13 @@ def render_interactive_diagram_html(P: np.ndarray, threshold: float, speed: floa
 body {
   margin: 0;
   background: transparent;
-  color: #e6e7ff;
+  color: #111827;
 }
 .wrap {
-  border: 1px solid rgba(125,249,255,0.18);
-  border-radius: 14px;
-  background: rgba(12,18,43,0.55);
-  box-shadow: 0 0 18px rgba(125,249,255,0.10);
+  border: 1px solid rgba(15,23,42,0.12);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15,23,42,0.10);
   padding: 10px;
 }
 svg {
@@ -593,57 +541,55 @@ svg {
 }
 .node {
   cursor: pointer;
-  filter: drop-shadow(0 0 10px rgba(125,249,255,0.18));
 }
 .node circle {
-  fill: rgba(10,15,34,0.9);
-  stroke: rgba(125,249,255,0.55);
+  fill: #ffffff;
+  stroke: #2563eb;
   stroke-width: 2;
 }
 .node text {
-  font: 12px ui-monospace, Menlo, Consolas, monospace;
-  fill: #e6e7ff;
+  font: 12px system-ui, -apple-system, "Segoe UI", sans-serif;
+  fill: #111827;
 }
 .edge {
-  stroke: rgba(125,249,255,0.35);
+  stroke: rgba(37,99,235,0.45);
   stroke-width: 2;
   fill: none;
   transition: stroke 120ms ease-in-out, stroke-width 120ms ease-in-out;
 }
 .edge.hot {
-  stroke: rgba(255,79,216,0.65);
-  stroke-width: 3.2;
+  stroke: rgba(14,165,233,0.90);
+  stroke-width: 3.0;
 }
 .label {
-  font: 12px ui-monospace, Menlo, Consolas, monospace;
-  fill: rgba(230,231,255,0.95);
+  font: 12px system-ui, -apple-system, "Segoe UI", sans-serif;
+  fill: #0f172a;
   paint-order: stroke;
-  stroke: rgba(7,8,17,0.8);
+  stroke: rgba(255,255,255,0.9);
   stroke-width: 4px;
 }
 .particle {
-  fill: rgba(157,255,107,0.85);
-  filter: drop-shadow(0 0 8px rgba(157,255,107,0.25));
+  fill: #22c55e;
 }
 .tooltip {
   position: absolute;
   pointer-events: none;
-  background: rgba(10,15,34,0.95);
-  border: 1px solid rgba(125,249,255,0.22);
-  border-radius: 10px;
-  padding: 8px 10px;
-  font: 12px ui-monospace, Menlo, Consolas, monospace;
-  color: #e6e7ff;
-  box-shadow: 0 0 18px rgba(125,249,255,0.12);
+  background: #ffffff;
+  border: 1px solid rgba(15,23,42,0.12);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: 12px system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #111827;
+  box-shadow: 0 8px 20px rgba(15,23,42,0.20);
   opacity: 0;
   transition: opacity 120ms ease-in-out;
   z-index: 9999;
-  max-width: 280px;
+  max-width: 260px;
 }
 .hint {
   margin: 8px 2px 0;
-  font: 12px ui-monospace, Menlo, Consolas, monospace;
-  color: rgba(168,171,221,0.95);
+  font: 12px system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #6b7280;
 }
 </style>
 </head>
@@ -653,10 +599,10 @@ svg {
   <svg id="svg" viewBox="0 0 660 420" aria-label="Interactive Markov chain diagram">
     <defs>
       <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
-        <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(125,249,255,0.55)"></path>
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(37,99,235,0.80)"></path>
       </marker>
       <marker id="arrowHot" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
-        <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(255,79,216,0.70)"></path>
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="rgba(14,165,233,0.95)"></path>
       </marker>
     </defs>
     <g id="edges"></g>
@@ -837,7 +783,7 @@ function animate(ts) {
     const pt = path.getPointAtLength(len * dot._phase);
     dot.setAttribute("cx", pt.x);
     dot.setAttribute("cy", pt.y);
-    dot.setAttribute("opacity", clamp(0.25 + dot._p * 0.9, 0.25, 1.0));
+    dot.setAttribute("opacity", clamp(0.35 + dot._p * 0.8, 0.35, 1.0));
   }
   window.requestAnimationFrame(animate);
 }
@@ -848,7 +794,6 @@ render();
 </html>
 """
     return html.replace("__DATA_JSON__", data_json)
-
 
 # ----------------------------
 # Presets
@@ -890,11 +835,9 @@ PRESETS: Dict[str, Dict[str, np.ndarray]] = {
     },
 }
 
-
 # ----------------------------
 # Session state helpers
 # ----------------------------
-
 
 def _init_state():
     if "initialized" in st.session_state:
@@ -949,16 +892,15 @@ def _apply_preset(name: str):
         PRESETS[name]["P"].copy(),
     )
 
-
 @dataclass(frozen=True)
 class Results:
     analytic: Optional[np.ndarray]
     sim: Optional[np.ndarray]
     Pn: np.ndarray
-    diag_irreducible: bool
-    diag_aperiodic: Optional[bool]
-    diag_period: Optional[int]
 
+# ----------------------------
+# Compute wrapper
+# ----------------------------
 
 def _compute_results(
     T: int,
@@ -982,23 +924,11 @@ def _compute_results(
 
     Pn = compute_p_power(P_tuple, selected_day)
 
-    irr = is_irreducible(P)
-    if not irr:
-        ap = None
-        per = None
-    else:
-        per = period_of_chain(P, K=30, eps=1e-12)
-        ap = (per == 1) if per is not None else None
-
     return Results(
         analytic=analytic,
         sim=sim,
         Pn=Pn,
-        diag_irreducible=irr,
-        diag_aperiodic=ap,
-        diag_period=per,
     )
-
 
 # ----------------------------
 # App
@@ -1009,26 +939,23 @@ st.set_page_config(
     layout="wide",
 )
 
-st.markdown(CYBERPUNK_CSS, unsafe_allow_html=True)
+st.markdown(LIGHT_CSS, unsafe_allow_html=True)
 _init_state()
 
 st.title("Echo Chamber Markov Chain Simulator")
 st.markdown(
     """
-This app simulates a **3-state Markov chain** that models how someone’s content experience can drift into an **echo chamber**.
+This app simulates a **3-state Markov chain** that models how someone’s content experience can drift into an echo chamber.
 
-**States (fixed):**
-1) **Discovery (The Feed)** — diverse exposure  
-2) **Rabbit Hole (Niche Focus)** — deep dive into a niche  
-3) **Echo Chamber (Reinforcement)** — content that confirms existing beliefs  
+- **Discovery (The Feed)** — diverse exposure  
+- **Rabbit Hole (Niche Focus)** — deep dive into a niche  
+- **Echo Chamber (Reinforcement)** — content that confirms existing beliefs  
 
-**Micro vs Macro**  
-- **Micro (individual):** each person is in exactly one state per day; transitions follow **P**.  
-- **Macro (population):** **πₙ** is the expected distribution across a population on day *n*.
+You can track both the **state distribution πₙ** over time and how the **transition matrix powers Pⁿ** evolve day by day.
 """
 )
 
-# Sidebar: inputs
+# Sidebar
 with st.sidebar:
     st.header("1) Simulation settings")
     T = st.number_input(
@@ -1059,7 +986,6 @@ with st.sidebar:
         "Set random seed (reproducible Monte Carlo)",
         value=bool(st.session_state.seed_on),
         key="seed_on",
-        help="If enabled, Monte Carlo results are repeatable for the same seed.",
     )
     seed = st.number_input(
         "Seed",
@@ -1079,7 +1005,7 @@ with st.sidebar:
     st.divider()
 
     st.header("2) Initial distribution (π₀)")
-    st.caption("π₀ is the starting probability of being in each state on day 0. It must sum to 1.")
+    st.caption("Starting probability of being in each state on day 0. Must sum to 1.")
     c1, c2, c3 = st.columns(3)
     with c1:
         st.number_input(
@@ -1109,10 +1035,7 @@ with st.sidebar:
             key="pi0_2",
         )
 
-    if st.button(
-        "Normalize π₀",
-        help="Scales values to sum to 1 while preserving proportions. If all zeros, sets uniform.",
-    ):
+    if st.button("Normalize π₀"):
         pi0_raw, P_raw = _read_pi0_P()
         _write_pi0_P(_normalize_preserve_proportions(pi0_raw), P_raw)
         st.rerun()
@@ -1120,37 +1043,16 @@ with st.sidebar:
     st.divider()
 
     st.header("3) Transition matrix (P)")
-    st.caption("Row i = probabilities of moving FROM state i TO each state. Each row must sum to 1.")
+    st.caption("Row i = probabilities of moving FROM state i TO each state. Rows must sum to 1.")
 
     st.subheader("From Discovery →")
     r0c1, r0c2, r0c3, r0b = st.columns([1, 1, 1, 1.2])
     with r0c1:
-        st.number_input(
-            "To Discovery",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_0_0"]),
-            step=0.01,
-            key="P_0_0",
-        )
+        st.number_input("To Discovery", 0.0, 1.0, float(st.session_state["P_0_0"]), 0.01, key="P_0_0")
     with r0c2:
-        st.number_input(
-            "To Rabbit Hole",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_0_1"]),
-            step=0.01,
-            key="P_0_1",
-        )
+        st.number_input("To Rabbit Hole", 0.0, 1.0, float(st.session_state["P_0_1"]), 0.01, key="P_0_1")
     with r0c3:
-        st.number_input(
-            "To Echo Chamber",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_0_2"]),
-            step=0.01,
-            key="P_0_2",
-        )
+        st.number_input("To Echo Chamber", 0.0, 1.0, float(st.session_state["P_0_2"]), 0.01, key="P_0_2")
     with r0b:
         if st.button("Normalize row (Discovery)"):
             pi0_raw, P_raw = _read_pi0_P()
@@ -1161,32 +1063,11 @@ with st.sidebar:
     st.subheader("From Rabbit Hole →")
     r1c1, r1c2, r1c3, r1b = st.columns([1, 1, 1, 1.2])
     with r1c1:
-        st.number_input(
-            "To Discovery ",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_1_0"]),
-            step=0.01,
-            key="P_1_0",
-        )
+        st.number_input("To Discovery ", 0.0, 1.0, float(st.session_state["P_1_0"]), 0.01, key="P_1_0")
     with r1c2:
-        st.number_input(
-            "To Rabbit Hole ",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_1_1"]),
-            step=0.01,
-            key="P_1_1",
-        )
+        st.number_input("To Rabbit Hole ", 0.0, 1.0, float(st.session_state["P_1_1"]), 0.01, key="P_1_1")
     with r1c3:
-        st.number_input(
-            "To Echo Chamber ",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_1_2"]),
-            step=0.01,
-            key="P_1_2",
-        )
+        st.number_input("To Echo Chamber ", 0.0, 1.0, float(st.session_state["P_1_2"]), 0.01, key="P_1_2")
     with r1b:
         if st.button("Normalize row (Rabbit Hole)"):
             pi0_raw, P_raw = _read_pi0_P()
@@ -1197,32 +1078,11 @@ with st.sidebar:
     st.subheader("From Echo Chamber →")
     r2c1, r2c2, r2c3, r2b = st.columns([1, 1, 1, 1.2])
     with r2c1:
-        st.number_input(
-            "To Discovery ",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_2_0"]),
-            step=0.01,
-            key="P_2_0",
-        )
+        st.number_input("To Discovery ", 0.0, 1.0, float(st.session_state["P_2_0"]), 0.01, key="P_2_0")
     with r2c2:
-        st.number_input(
-            "To Rabbit Hole ",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_2_1"]),
-            step=0.01,
-            key="P_2_1",
-        )
+        st.number_input("To Rabbit Hole ", 0.0, 1.0, float(st.session_state["P_2_1"]), 0.01, key="P_2_1")
     with r2c3:
-        st.number_input(
-            "To Echo Chamber ",
-            min_value=0.0,
-            max_value=1.0,
-            value=float(st.session_state["P_2_2"]),
-            step=0.01,
-            key="P_2_2",
-        )
+        st.number_input("To Echo Chamber ", 0.0, 1.0, float(st.session_state["P_2_2"]), 0.01, key="P_2_2")
     with r2b:
         if st.button("Normalize row (Echo Chamber)"):
             pi0_raw, P_raw = _read_pi0_P()
@@ -1246,7 +1106,7 @@ with st.sidebar:
             _apply_preset("Sticky Echo Chamber")
             st.rerun()
 
-# Read and validate current inputs
+# Validate inputs
 pi0, P = _read_pi0_P()
 errors: List[str] = []
 errors += _validate_prob_vector(pi0, "π₀")
@@ -1263,7 +1123,6 @@ with st.sidebar:
     run_clicked = st.button(
         "Run / Update results",
         disabled=not valid,
-        help="Runs the selected computations and updates charts. Invalid inputs disable this button.",
     )
     selected_day = st.slider(
         "Day selector (0..T)",
@@ -1271,6 +1130,7 @@ with st.sidebar:
         max_value=int(T),
         value=min(10, int(T)),
         step=1,
+        help="View πₙ and Pⁿ at this specific day n.",
     )
 
 if run_clicked and valid:
@@ -1287,6 +1147,7 @@ if run_clicked and valid:
         )
 
 res: Optional[Results] = st.session_state.get("last_results", None)
+P_tuple = tuple(np.round(P.astype(float), 12).reshape(-1).tolist())
 
 tabs = st.tabs(["Overview", "Day snapshot", "Transition diagram", "Diagnostics"])
 
@@ -1296,10 +1157,8 @@ with tabs[0]:
     if res is None:
         st.info("Click **Run / Update results** in the sidebar to compute and view results.")
     else:
-        st.pyplot(
-            plot_line_over_time(int(T), res.analytic, res.sim, mode),
-            clear_figure=True,
-        )
+        st.pyplot(plot_line_over_time(int(T), res.analytic, res.sim, mode), clear_figure=True)
+
         cols = st.columns(3)
         with cols[0]:
             st.metric(
@@ -1327,22 +1186,16 @@ with tabs[0]:
             for i, s in enumerate(STATE_SHORT):
                 df[f"Simulated: {s}"] = res.sim[:, i]
         st.dataframe(df, use_container_width=True)
-        st.download_button(
-            "Download results as CSV",
-            data=df.to_csv(index=False).encode("utf-8"),
-            file_name="echo_chamber_markov_results.csv",
-            mime="text/csv",
-        )
 
-        # ---- NEW: P^n over time table ----
-        P_tuple = tuple(np.round(P.astype(float), 12).reshape(-1).tolist())
-        pn_days = [0, 1, 2, 5, 10, 20, int(T)]
-        pn_days = sorted(set(d for d in pn_days if 0 <= d <= int(T)))
-        p_powers = compute_p_powers_over_time(P_tuple, pn_days)
+        # --- NEW: full sequence P^n for n = 0..T ---
+        st.markdown("#### Transition matrix powers Pⁿ for all days 0..T")
+        st.caption(
+            "Each Pⁿ gives n-step transition probabilities. For an irreducible, aperiodic chain, each row of Pⁿ converges to the same stationary distribution as n grows.[web:51][web:57]"
+        )
+        p_powers_seq = compute_p_powers_sequence(P_tuple, int(T))
 
         rows = []
-        for n in pn_days:
-            M = p_powers[n]
+        for n, M in enumerate(p_powers_seq):
             for i, from_state in enumerate(STATE_SHORT):
                 for j, to_state in enumerate(STATE_SHORT):
                     rows.append(
@@ -1353,17 +1206,13 @@ with tabs[0]:
                             "P^n(i→j)": M[i, j],
                         }
                     )
+        df_pn_all = pd.DataFrame(rows)
+        st.dataframe(df_pn_all, use_container_width=True)
 
-        df_pn_long = pd.DataFrame(rows)
-        st.markdown("#### Powers of P over time (Pⁿ)")
-        st.caption(
-            "For an irreducible, aperiodic Markov chain, each row of Pⁿ converges to the same stationary distribution as n grows.[web:46][web:51]"
-        )
-        st.dataframe(df_pn_long, use_container_width=True)
-
-        st.markdown("#### Row-wise view of Pⁿ (rows converging to stationary distribution)")
+        # Optional: row-wise view of convergence
+        st.markdown("#### Row-wise view of Pⁿ (rows over time)")
         df_row_view = (
-            df_pn_long.pivot_table(
+            df_pn_all.pivot_table(
                 index=["n (days)", "From"],
                 columns="To",
                 values="P^n(i→j)",
@@ -1378,12 +1227,9 @@ with tabs[1]:
     if res is None:
         st.info("Click **Run / Update results** in the sidebar to compute and view results.")
     else:
-        st.pyplot(
-            plot_day_bar(int(selected_day), res.analytic, res.sim, mode),
-            clear_figure=True,
-        )
-        st.markdown("#### Pⁿ (transition matrix after n steps)")
-        st.caption("Row i shows the distribution after n steps given starting in state i.")
+        st.pyplot(plot_day_bar(int(selected_day), res.analytic, res.sim, mode), clear_figure=True)
+        st.markdown("#### Pⁿ at selected day n")
+        st.caption("This is the n-step transition matrix for the slider-selected day n.")
         st.table(_format_matrix_df(res.Pn, name=f"P^{int(selected_day)}"))
 
 # Transition Diagram
@@ -1395,44 +1241,27 @@ with tabs[2]:
             "This diagram updates instantly with P. Particles animate along edges; rate is proportional to probability."
         )
     with right:
-        play = st.toggle(
-            "Animate flow",
-            value=True,
-            help="Turn on/off the real-time transition flow animation.",
-        )
-        speed = st.slider(
-            "Animation speed",
-            min_value=0.2,
-            max_value=3.0,
-            value=1.0,
-            step=0.1,
-        )
+        play = st.toggle("Animate flow", value=True)
+        speed = st.slider("Animation speed", 0.2, 3.0, 1.0, 0.1)
         threshold = st.slider(
             "Hide edges below probability",
-            min_value=0.0,
-            max_value=0.05,
-            value=0.001,
-            step=0.001,
-            help="Increases clarity by removing tiny edges from the diagram.",
+            0.0,
+            0.05,
+            0.001,
+            0.001,
+            help="Hide very small transitions for clarity.",
         )
-    html = render_interactive_diagram_html(
-        P,
-        threshold=float(threshold),
-        speed=float(speed),
-        play=bool(play),
-    )
+    html = render_interactive_diagram_html(P, threshold=float(threshold), speed=float(speed), play=bool(play))
     st.components.v1.html(html, height=460, scrolling=False)
 
 # Diagnostics
 with tabs[3]:
     st.subheader("Markov chain diagnostics")
-    with st.expander("How these diagnostics work (simple explanation)"):
+    with st.expander("What these diagnostics mean"):
         st.markdown(
             """
-- **Irreducible**: from any state, you can eventually reach every other state (following edges where probability > 0).
-- **Aperiodic** (only meaningful if irreducible): the chain does not get stuck cycling in a fixed rhythm.
-
-We estimate the **period** by checking return times *k* where *(P^k)[i,i] > 0* and taking a gcd. Aperiodic iff period = 1.[web:48][web:57]
+- **Irreducible**: from any state, you can eventually reach every other state (following edges with probability > 0).  
+- **Aperiodic**: the chain does not get stuck in a fixed cycle; in that case, Pⁿ rows converge to a unique stationary distribution.[web:57][web:45]
 """
         )
 
@@ -1443,9 +1272,7 @@ We estimate the **period** by checking return times *k* where *(P^k)[i,i] > 0* a
     else:
         per = period_of_chain(P, K=30, eps=1e-12)
         if per is None:
-            st.write(
-                "**Aperiodic?** Could not determine within K=30 (rare for 3-state, but possible)."
-            )
+            st.write("**Aperiodic?** Could not determine within K=30.")
         else:
             st.write(f"**Period (estimated):** {per}")
             st.write(f"**Aperiodic?** {'Yes' if per == 1 else 'No'}")
@@ -1469,6 +1296,7 @@ if not valid and st.session_state.get("last_results", None) is not None:
     st.warning(
         "Inputs are currently invalid, but the app is showing the last valid results. Fix sidebar errors and click Run again."
     )
+
 
 
 
