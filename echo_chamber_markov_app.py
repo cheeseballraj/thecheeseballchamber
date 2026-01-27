@@ -543,64 +543,64 @@ def render_interactive_diagram_html(P: np.ndarray, threshold: float, speed: floa
     }
     data_json = json.dumps(payload)
 
-    return f"""
+    html = """
 <!doctype html>
 <html>
 <head>
 <meta charset="utf-8"/>
 <style>
-body {{
+body {
   margin: 0;
   background: transparent;
   color: #e6e7ff;
-}}
-.wrap {{
+}
+.wrap {
   border: 1px solid rgba(125,249,255,0.18);
   border-radius: 14px;
   background: rgba(12,18,43,0.55);
   box-shadow: 0 0 18px rgba(125,249,255,0.10);
   padding: 10px;
-}}
-svg {{
+}
+svg {
   width: 100%;
   height: 420px;
   display: block;
-}}
-.node {{
+}
+.node {
   cursor: pointer;
   filter: drop-shadow(0 0 10px rgba(125,249,255,0.18));
-}}
-.node circle {{
+}
+.node circle {
   fill: rgba(10,15,34,0.9);
   stroke: rgba(125,249,255,0.55);
   stroke-width: 2;
-}}
-.node text {{
+}
+.node text {
   font: 12px ui-monospace, Menlo, Consolas, monospace;
   fill: #e6e7ff;
-}}
-.edge {{
+}
+.edge {
   stroke: rgba(125,249,255,0.35);
   stroke-width: 2;
   fill: none;
   transition: stroke 120ms ease-in-out, stroke-width 120ms ease-in-out;
-}}
-.edge.hot {{
+}
+.edge.hot {
   stroke: rgba(255,79,216,0.65);
   stroke-width: 3.2;
-}}
-.label {{
+}
+.label {
   font: 12px ui-monospace, Menlo, Consolas, monospace;
   fill: rgba(230,231,255,0.95);
   paint-order: stroke;
   stroke: rgba(7,8,17,0.8);
   stroke-width: 4px;
-}}
-.particle {{
+}
+.particle {
   fill: rgba(157,255,107,0.85);
   filter: drop-shadow(0 0 8px rgba(157,255,107,0.25));
-}}
-.tooltip {{
+}
+.tooltip {
   position: absolute;
   pointer-events: none;
   background: rgba(10,15,34,0.95);
@@ -614,12 +614,12 @@ svg {{
   transition: opacity 120ms ease-in-out;
   z-index: 9999;
   max-width: 280px;
-}}
-.hint {{
+}
+.hint {
   margin: 8px 2px 0;
   font: 12px ui-monospace, Menlo, Consolas, monospace;
   color: rgba(168,171,221,0.95);
-}}
+}
 </style>
 </head>
 <body>
@@ -642,7 +642,8 @@ svg {{
   <div class="hint">Hover nodes/edges. Green particles indicate flow along transitions (rate ∝ probability).</div>
 </div>
 <script>
-const DATA = {data_json};
+const DATA = __DATA_JSON__;
+
 const svg = document.getElementById("svg");
 const edgesG = document.getElementById("edges");
 const labelsG = document.getElementById("labels");
@@ -821,6 +822,7 @@ render();
 </body>
 </html>
 """
+    return html.replace("__DATA_JSON__", data_json)
 
 
 # ----------------------------
@@ -1404,5 +1406,6 @@ if not valid and st.session_state.get("last_results", None) is not None:
     st.warning(
         "Inputs are currently invalid, but the app is showing the last valid results. Fix sidebar errors and click Run again."
     )
+
 
 
